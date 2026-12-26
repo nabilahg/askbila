@@ -51,7 +51,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   const items = await readAll(env);
-  const list = isAdmin(request, env) ? items : items.filter((i) => i.a);
+  const list = isAdmin(request, env) ? items : items.filter((i) => i.a || i.aimg);
   return json(list.sort((a, b) => b.t - a.t));
 }
 
@@ -80,11 +80,20 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestPut({ request, env }) {
   if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
-  const { id, a } = await request.json();
+  const { id, a, img, removeImg } = await request.json();
   const items = await readAll(env);
   const it = items.find((i) => i.id === id);
   if (!it) return json({ error: "not found" }, 404);
   it.a = String(a || "").trim().slice(0, 2000);
+  if (img) {
+    const bytes = decodeImage(img);
+    if (!bytes) return json({ error: "bad image" }, 400);
+    await env.DB.put("img:" + id + "-a", bytes);
+    it.aimg = Date.now();
+  } else if (removeImg) {
+    await env.DB.delete("img:" + id + "-a");
+    delete it.aimg;
+  }
   await writeAll(env, items);
   return json({ ok: true });
 }
@@ -95,6 +104,9 @@ export async function onRequestDelete({ request, env }) {
   const all = await readAll(env);
   const items = all.filter((i) => i.id !== id);
   await writeAll(env, items);
-  if (items.length < all.length) await env.DB.delete("img:" + id);
+  if (items.length < all.length) {
+    await env.DB.delete("img:" + id);
+    await env.DB.delete("img:" + id + "-a");
+  }
   return json({ ok: true });
 }
