@@ -88,17 +88,33 @@ function render(){
     const who=i.name?el('span',i.name):el('b','anonymous');
     if(i.name)who.className='nm';
     const head=div('t');head.append(who,' · '+fmt(i.t));
-    d.append(head,div('q t',i.q),div('a t'+(i.a?'':' none'),i.a||'(not answered yet)'));
+    d.append(head,div('q t',i.q),div('a t'+(i.a||i.aimg?'':' none'),i.a||(i.aimg?'':'(not answered yet)')));
     if(i.img){
       const p=el('img','');p.className='pic';p.alt='attached image';p.loading='lazy';
       p.src='/api/q?img='+encodeURIComponent(i.id);
       d.insertBefore(p,d.lastChild);
     }
+    if(i.aimg){
+      const p=el('img','');p.className='pic';p.alt='answer image';p.loading='lazy';
+      p.src='/api/q?img='+encodeURIComponent(i.id+'-a')+'&v='+i.aimg;
+      d.append(p);
+    }
     if(key){
+      let ans='',removeImg=false;
+      const f=el('input',''),add=el('button',i.aimg?'change image':'add image'),rm=el('button','remove image'),note=el('p','');
+      f.type='file';f.accept='image/*';f.style.display='none';
+      rm.hidden=!i.aimg;
+      add.onclick=()=>f.click();
+      rm.onclick=()=>{ans='';f.value='';removeImg=true;rm.hidden=true;note.textContent='image will be removed when you save.'};
+      f.onchange=async()=>{
+        if(!f.files[0])return;
+        try{ans=await shrink(f.files[0]);removeImg=false;rm.hidden=false;note.textContent='image ready, press save answer.'}
+        catch(e){note.textContent='can’t use that image, try another.'}
+      };
       const t=el('textarea',i.a||''),s=el('button','save answer'),x=el('button','delete');
       x.style.marginLeft='16px';
       s.onclick=async()=>{
-        try{await call('PUT',{id:i.id,a:t.value});load()}
+        try{await call('PUT',{id:i.id,a:t.value,img:ans,removeImg});load()}
         catch(e){alert('failed to save. check your admin key.')}
       };
       x.onclick=async()=>{
@@ -106,7 +122,7 @@ function render(){
         try{await call('DELETE',{id:i.id});load()}
         catch(e){alert('failed to delete. check your admin key.')}
       };
-      const adm=div('adm');adm.append(t,s,x);d.append(adm);
+      const adm=div('adm');const pics=div('adm');pics.append(f,add,rm);adm.append(t,pics,note,s,x);d.append(adm);
     }
     $('list').append(d);
   }
@@ -118,6 +134,12 @@ $('drop').onclick=clearImg;
 $('file').onchange=async()=>{
   const f=$('file').files[0];
   if(!f)return;
+  try{
+    img=await shrink(f);
+    $('thumb').src=img;$('preview').hidden=false;$('msg').textContent='';
+  }catch(e){clearImg();$('msg').textContent='can’t use that image, try another.'}
+};
+async function shrink(f){
   const url=URL.createObjectURL(f);
   try{
     const pic=new Image();pic.src=url;await pic.decode();
@@ -127,12 +149,11 @@ $('file').onchange=async()=>{
     const g=c.getContext('2d');
     g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
     g.drawImage(pic,0,0,c.width,c.height);
-    img=c.toDataURL('image/jpeg',.8);
-    if(img.length>1400000)throw new Error('too big');
-    $('thumb').src=img;$('preview').hidden=false;$('msg').textContent='';
-  }catch(e){clearImg();$('msg').textContent='can’t use that image, try another.'}
-  URL.revokeObjectURL(url);
-};
+    const out=c.toDataURL('image/jpeg',.8);
+    if(out.length>1400000)throw new Error('too big');
+    return out;
+  }finally{URL.revokeObjectURL(url)}
+}
 $('send').onclick=async()=>{
   if(!$('q').value.trim())return;
   $('send').disabled=true;
