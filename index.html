@@ -42,7 +42,7 @@ h2{margin-top:0}
 input:focus,input:focus-visible,textarea:focus,textarea:focus-visible{outline:0;box-shadow:none;-webkit-tap-highlight-color:transparent}
 .ask>p:first-child{margin-bottom:28px}
 </style>
-<nav><a href="https://sedition.pages.dev" onclick="if(history.length>1){history.back();return false}">back</a></nav>
+<nav><a href="https://sedition.pages.dev" id="back">back</a></nav>
 <h1 id="top">qna</h1>
 <main>
 <section class="ask">
@@ -75,6 +75,9 @@ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','De
 function fmt(t){const d=new Date(t);return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()}
 function div(cls,text){const e=el('div',text||'');e.className=cls;return e}
 let all=[];
+const ref=document.referrer;
+if(ref&&!ref.startsWith(location.origin)&&!/\/\/(href\.li|t\.umblr\.com)/.test(ref))$('back').href=ref;
+$('back').onclick=e=>{if(history.length>1){e.preventDefault();history.back()}};
 async function load(){
   try{all=await call('GET');render()}catch(e){$('list').textContent='no answers yet.'}
 }
