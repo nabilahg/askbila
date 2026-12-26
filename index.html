@@ -1,37 +1,64 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ask bila</title>
+<title>qna</title>
 <style>
-body{margin:0 auto;max-width:520px;padding:16px;background:#fff!important;color:#006;font:14px Arial,Helvetica,sans-serif}
-body,body *{font-family:Arial,Helvetica,sans-serif!important}
-p,h1,h2,h3,h4,h5,b{color:#000066!important}
-p{margin:8px 0}
-
-input,textarea{display:block;box-sizing:border-box;width:100%;margin:8px 0;padding:6px;border:1px solid #999;font-size:14px;color:#000;background:#fff;border-radius:0;-webkit-appearance:none;appearance:none}
-button{background:#fff!important;border:1px solid #999!important;padding:4px 12px;font-size:14px;color:#000!important;text-decoration:none;cursor:pointer;border-radius:0}
-button:disabled{color:#777!important}
-.center{text-align:center}
-
-a,.nm{font-family:"Times New Roman",Times,serif!important;color:#000!important;font-size:15px!important;font-weight:normal!important;text-decoration:underline!important}
-h1{font-family:"Times New Roman",Times,serif!important;color:#000!important;font-weight:bold!important;font-size:22px;margin:12px 0}
-h2{font-size:16px!important;font-weight:bold;text-align:center;margin:20px 0 8px}
-
-.item{margin:0;padding:12px 0;border-bottom:1px solid #999;text-align:left;overflow-wrap:anywhere}
-.t{font-size:14px;line-height:1.4;white-space:pre-wrap}
-.q{font-weight:bold;margin:4px 0}
-.a{margin-top:6px}
-.a.none{color:#777;font-style:italic}
-.adm{margin-top:8px}
+:root{color-scheme:light}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#fff;color:#000;font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace;text-transform:lowercase;overflow-wrap:anywhere}
+a{color:inherit;text-decoration:none}
+nav{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;padding:14px 16px;background:#fff;z-index:2}
+nav a+a{margin-left:20px}
+h1{font-size:27vw;font-weight:400;line-height:1;letter-spacing:-.04em;padding:56px 12px 24px}
+main{padding:0 16px 64px}
+input,textarea,button{font:inherit;color:#000;text-transform:lowercase;border-radius:0;-webkit-appearance:none;appearance:none}
+input,textarea{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid #000;padding:10px 0;margin-bottom:12px}
+textarea{resize:vertical}
+::placeholder{color:#666}
+@media(pointer:coarse){input,textarea{font-size:16px}}
+button{background:#fff;border:1px solid #000;border-radius:999px;padding:8px 18px;cursor:pointer}
+button:disabled{opacity:.4}
+:focus-visible{outline:2px solid #000;outline-offset:2px}
+.actions{display:flex;justify-content:space-between;gap:8px}
+#send{background:#000;color:#fff;margin-left:auto}
+#file,#preview[hidden]{display:none}
+#preview{margin-bottom:12px}
+#thumb{display:block;max-width:100%;max-height:180px;margin-bottom:8px}
+#msg{min-height:1.5em;margin-top:8px}
+h2{font-size:12px;margin:40px 0 0}
+.item{padding:20px 0;border-bottom:1px solid #000}
+.t{white-space:pre-wrap}
+.item>.t:first-child,.a.none{color:#666}
+.item b{font-weight:400}
+.q{font-size:20px;line-height:1.35;margin:8px 0 12px}
+.pic{display:block;max-width:100%;margin-bottom:12px}
+.adm{margin-top:12px}
+.adm button+button{margin-left:8px}
+@media(min-width:700px){
+h1{font-size:18vw;padding-top:48px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8vw;align-items:start}
+.ask{position:sticky;top:64px}
+h2{margin-top:0}
+}
+input:focus,input:focus-visible,textarea:focus,textarea:focus-visible{outline:0;box-shadow:none;-webkit-tap-highlight-color:transparent}
 </style>
-<p><a href="https://spacehey.com/bila">← back</a></p>
-<h1 id="ask">Ask bila</h1>
-<p class="center">ask me anything, with or without your name. if you leave the name empty, you’ll show up as anonymous. your question shows up once i’ve answered it.</p>
-<input id="name" maxlength="30" placeholder="your name (optional)">
-<textarea id="q" maxlength="300" rows="4" placeholder="ask me anything..."></textarea>
-<div class="center"><button id="send">send question</button><p id="msg"></p></div>
-<h2 id="answers">bila’s Answers</h2>
-<input id="search" type="search" placeholder="search answers...">
+<nav><a href="https://sedition.pages.dev">back</a></nav>
+<h1 id="top">qna</h1>
+<main>
+<section class="ask">
+<p>ask me anything, with or without your name. if you leave the name empty, you’ll show up as anonymous. your question shows up once i’ve answered it.</p>
+<textarea id="q" maxlength="300" rows="4" placeholder="ask me anything..." aria-label="your question"></textarea>
+<input id="name" maxlength="30" placeholder="your name (optional)" aria-label="your name">
+<input id="file" type="file" accept="image/*" hidden>
+<div id="preview" hidden><img id="thumb" alt="your image"><button id="drop" type="button">remove</button></div>
+<div class="actions"><button id="pick" type="button">add image</button><button id="send">send question</button></div>
+<p id="msg" role="status"></p>
+</section>
+<section>
+<h2 id="answers">bila’s answers</h2>
+<input id="search" type="search" placeholder="search answers..." aria-label="search answers">
 <div id="list"></div>
+</section>
+</main>
 <script>
 const $=id=>document.getElementById(id);
 const key=new URLSearchParams(location.hash.slice(1)).get('admin')||'';
@@ -48,7 +75,7 @@ function fmt(t){const d=new Date(t);return d.getDate()+' '+MON[d.getMonth()]+' '
 function div(cls,text){const e=el('div',text||'');e.className=cls;return e}
 let all=[];
 async function load(){
-  try{all=await call('GET');render()}catch(e){$('list').textContent='failed to load.'}
+  try{all=await call('GET');render()}catch(e){$('list').textContent='no answers yet.'}
 }
 function render(){
   $('list').textContent='';
@@ -61,6 +88,11 @@ function render(){
     if(i.name)who.className='nm';
     const head=div('t');head.append(who,' · '+fmt(i.t));
     d.append(head,div('q t',i.q),div('a t'+(i.a?'':' none'),i.a||'(not answered yet)'));
+    if(i.img){
+      const p=el('img','');p.className='pic';p.alt='attached image';p.loading='lazy';
+      p.src='/api/q?img='+encodeURIComponent(i.id);
+      d.insertBefore(p,d.lastChild);
+    }
     if(key){
       const t=el('textarea',i.a||''),s=el('button','save answer'),x=el('button','delete');
       x.style.marginLeft='16px';
@@ -78,11 +110,34 @@ function render(){
     $('list').append(d);
   }
 }
+let img='';
+function clearImg(){img='';$('file').value='';$('preview').hidden=true}
+$('pick').onclick=()=>$('file').click();
+$('drop').onclick=clearImg;
+$('file').onchange=async()=>{
+  const f=$('file').files[0];
+  if(!f)return;
+  const url=URL.createObjectURL(f);
+  try{
+    const pic=new Image();pic.src=url;await pic.decode();
+    const k=Math.min(1,1200/Math.max(pic.width,pic.height));
+    const c=document.createElement('canvas');
+    c.width=Math.round(pic.width*k);c.height=Math.round(pic.height*k);
+    const g=c.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+    g.drawImage(pic,0,0,c.width,c.height);
+    img=c.toDataURL('image/jpeg',.8);
+    if(img.length>1400000)throw new Error('too big');
+    $('thumb').src=img;$('preview').hidden=false;$('msg').textContent='';
+  }catch(e){clearImg();$('msg').textContent='can’t use that image, try another.'}
+  URL.revokeObjectURL(url);
+};
 $('send').onclick=async()=>{
   if(!$('q').value.trim())return;
   $('send').disabled=true;
   try{
-    await call('POST',{name:$('name').value,q:$('q').value});
+    await call('POST',{name:$('name').value,q:$('q').value,img});
+    clearImg();
     $('q').value='';
     $('name').value='';
     $('msg').textContent='sent! it shows up once i answer it.';
