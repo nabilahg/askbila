@@ -21,8 +21,35 @@ async function writeAll(env, items) {
   await env.DB.put("items", JSON.stringify(items));
 }
 
+// hanya terima JPEG (halaman sudah mengubah semua gambar jadi JPEG)
+function decodeImage(data) {
+  const prefix = "data:image/jpeg;base64,";
+  if (typeof data !== "string" || !data.startsWith(prefix) || data.length > 1400000) return null;
+  try {
+    const bytes = Uint8Array.from(atob(data.slice(prefix.length)), (c) => c.charCodeAt(0));
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "KV binding DB belum di-set" }, 500);
+
+  // id acak dan cuma muncul di daftar setelah dijawab (kecuali untuk admin)
+  const imgId = new URL(request.url).searchParams.get("img");
+  if (imgId) {
+    const img = await env.DB.get("img:" + imgId, "arrayBuffer");
+    if (!img) return new Response("not found", { status: 404 });
+    return new Response(img, {
+      headers: {
+        "content-type": "image/jpeg",
+        "cache-control": "private, max-age=3600",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }
+
   const items = await readAll(env);
   const list = isAdmin(request, env) ? items : items.filter((i) => i.a);
   return json(list.sort((a, b) => b.t - a.t));
@@ -36,8 +63,17 @@ export async function onRequestPost({ request, env }) {
   const name = String(body.name || "").trim().slice(0, 30);
   if (!q) return json({ error: "empty" }, 400);
 
+  const id = crypto.randomUUID();
+  const item = { id, name, q, a: "", t: Date.now() };
+  if (body.img) {
+    const bytes = decodeImage(body.img);
+    if (!bytes) return json({ error: "bad image" }, 400);
+    await env.DB.put("img:" + id, bytes);
+    item.img = true;
+  }
+
   const items = await readAll(env);
-  items.push({ id: crypto.randomUUID(), name, q, a: "", t: Date.now() });
+  items.push(item);
   await writeAll(env, items);
   return json({ ok: true });
 }
@@ -56,7 +92,9 @@ export async function onRequestPut({ request, env }) {
 export async function onRequestDelete({ request, env }) {
   if (!isAdmin(request, env)) return json({ error: "forbidden" }, 403);
   const { id } = await request.json();
-  const items = (await readAll(env)).filter((i) => i.id !== id);
+  const all = await readAll(env);
+  const items = all.filter((i) => i.id !== id);
   await writeAll(env, items);
+  if (items.length < all.length) await env.DB.delete("img:" + id);
   return json({ ok: true });
 }
